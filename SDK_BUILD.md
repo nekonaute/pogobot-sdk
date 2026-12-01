@@ -15,20 +15,17 @@ generated SDK repository's own commit.
 | Pogolib release identifier | v2.7.1 |
 | Compiler | SiFive GCC 10.1.0-2020.08.2 |
 | LiteX | `3ab7eaa5f7afb4d432b5641d7761813d3274d25f` |
-| Library options | `-Os -flto -ffat-lto-objects -ffunction-sections -fdata-sections` |
+| Library options | `LTO=0`, `-Os -ffunction-sections -fdata-sections` |
 
 The refreshed archive is `libs/libpogobot.a`. Its SHA-256 is:
 
 ```text
-3d31cae7b2891fb54c6d96aa15166bec8dc14f7f94c1a4d3e2fdd2d51ac381a2
+04ab8009310968208e39dc6f15b9fed2cebb05b1c3b822ab90bbb2560b9211d4
 ```
 
-`includes/version.h` records source/tool versions; the generated `git.h` records
-the matching source revision. Public headers and the archive come from the same
-generated SDK, with two trailing spaces in imported comments omitted. Existing
-`libc.a`, `libcompiler_rt.a` and hardware headers whose only changes were build
-timestamps are retained. Validation uses those exact distributed runtime
-archives rather than silently substituting a full generated SDK.
+`includes/version.h` and the generated `git.h` identify the source revision.
+The archive uses the SDK's existing v3 hardware headers and memory map.
+Link tests used the distributed `libc.a` and `libcompiler_rt.a`.
 
 The versioned IR uploader first appears in Pogobot commit
 `382b09e8204ea1e9c3e30566292224d5bc4ac551`. Its two modules are packaged together.
@@ -38,24 +35,25 @@ under `src/pffs`. Hardware applications link the archive; native consumers
 compile those sources with the documented simulator adapter. The firmware's
 BIOS commands are separate from the SDK library and host tools.
 
-From the pinned Pogobot source checkout, with its dependencies installed:
+Use a separate worktree of the pinned Pogobot source with its dependencies
+installed. Build the v3 configuration, rebuild Pogolib, and package the SDK.
 
 ```sh
 cd Software
 ./pogosoc.py --target=pogobotv3 --cpu-variant=lite --build
+make -B -C pogolib TARGET=pogobotv3 LTO=0
 make -C sdk clean all TARGET=pogobotv3
 ```
 
-Source Makefiles default to LTO. A clean build is needed when changing that
-setting. The generated SDK is `Software/sdk/build_sdk`. The commands include a
-gateware build; an existing matching hardware build can be reused for a
-software-only rebuild as described in the source repository.
+`-B` forces all Pogolib objects to be rebuilt with `LTO=0`. SDK generation
+copies the resulting archive into `Software/sdk/build_sdk`. A matching v3
+build directory can also supply the generated files for a software-only rebuild.
 
-The archive contains native fallback code as well as LTO information. Standard
-example Makefiles and explicit `-fno-lto` links are tested with GCC 10.1.0.
-Other compiler versions have not been revalidated for this refresh. Debug paths
-and generated timestamps can change archive bytes, so the checksum identifies
-this artifact rather than promising a path-independent reproducible binary.
+The archive contains RISC-V machine code and retains all 208 SDK exports.
+Applications can keep `-flto` on their own compile and link steps. All 32 SDK
+examples built with GCC 10.1.0, and `magnetometer_calibration` built with
+application LTO enabled under GCC 10.1.0 and GCC 13.2.0. Debug paths and
+generated timestamps can affect the archive hash.
 
 A 96 KiB linker allowance is not a 96 KiB free-SRAM guarantee. Actual code,
 initialized/static data and stack must fit the robot's 128 KiB SRAM. The raw
